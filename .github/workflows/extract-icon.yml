@@ -1,0 +1,27 @@
+name: Extract Icon
+on:
+  push:
+    branches: [main]
+    paths: ["Thulla-Flutter-Icon.zip"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract icon ZIP
+        run: |
+          unzip -l Thulla-Flutter-Icon.zip
+          mkdir -p _icon && unzip -o Thulla-Flutter-Icon.zip -d _icon
+          rm -rf _icon/__MACOSX
+          src=$(find _icon -type d -path '*/android/app/src/main/res' | head -n1)
+          if [ -n "$src" ]; then cp -a "$src"/. android/app/src/main/res/; elif [ -d _icon/android ]; then cp -a _icon/android/. android/; elif [ -d _icon/res ]; then cp -a _icon/res/. android/app/src/main/res/; else cp -a _icon/. android/app/src/main/res/; fi
+          rm -rf _icon Thulla-Flutter-Icon.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          git diff --cached --quiet || git commit -m "Add new app icon"
+          git push
