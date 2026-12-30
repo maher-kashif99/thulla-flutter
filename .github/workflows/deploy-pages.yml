@@ -1,0 +1,33 @@
+name: Deploy Flutter web to GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['Thulla-Flutter-Web.zip', '.github/workflows/deploy-pages.yml']
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip and publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          rm -rf /tmp/site && mkdir -p /tmp/site
+          unzip -q -o Thulla-Flutter-Web.zip -d /tmp/site
+          ROOT=/tmp/site
+          if [ ! -f "$ROOT/index.html" ]; then ROOT=$(dirname "$(find /tmp/site -name index.html | head -n 1)"); fi
+          echo "Publishing $ROOT"
+          ls -la "$ROOT"
+          sed -i 's|<base href="[^"]*">|<base href="/thulla-flutter/">|' "$ROOT/index.html" || true
+          touch "$ROOT/.nojekyll"
+          cd "$ROOT"
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Flutter web build to GitHub Pages"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages
