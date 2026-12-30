@@ -1,0 +1,60 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source ZIP if present
+        run: |
+          if [ -f Thulla-Flutter-Source.zip ]; then
+            unzip -l Thulla-Flutter-Source.zip
+            mkdir -p _extract && unzip -o Thulla-Flutter-Source.zip -d _extract
+            rm -rf _extract/__MACOSX
+            count=$(find _extract -mindepth 1 -maxdepth 1 | wc -l)
+            first=$(find _extract -mindepth 1 -maxdepth 1 | head -n1)
+            if [ "$count" = "1" ] && [ -d "$first" ]; then src="$first"; else src="_extract"; fi
+            cp -a "$src"/. .
+            rm -rf _extract Thulla-Flutter-Source.zip
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git diff --cached --quiet || git commit -m "Extract Flutter source from ZIP"
+            git push || echo "Push skipped or failed"
+          fi
+          find . -maxdepth 3 -name pubspec.yaml -print
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+      - name: Build release APK
+        run: |
+          proj=$(find . -maxdepth 3 -name pubspec.yaml -not -path './build/*' | head -n1 | xargs dirname)
+          echo "Project dir: $proj"
+          cd "$proj"
+          if [ ! -d android ]; then
+            cp -a lib /tmp/lib-backup 2>/dev/null || true
+            cp pubspec.yaml /tmp/pubspec-backup.yaml
+            pname=$(grep -m1 '^name:' pubspec.yaml | sed 's/name:[[:space:]]*//' | tr -cd 'a-zA-Z0-9_')
+            flutter create --platforms=android --project-name "${pname:-thulla}" .
+            cp /tmp/pubspec-backup.yaml pubspec.yaml
+            if [ -d /tmp/lib-backup ]; then rm -rf lib && cp -a /tmp/lib-backup lib; fi
+          fi
+          flutter pub get
+          flutter build apk --release
+          find build -name '*.apk' -print
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thulla-apk
+          path: "**/build/app/outputs/flutter-apk/*.apk"
+          if-no-files-found: error
