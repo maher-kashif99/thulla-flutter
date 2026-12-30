@@ -1,0 +1,27 @@
+name: Publish Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thulla-apk
+          run-id: 52703429463
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifact
+      - name: Create Release v1.1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find artifact -type f -ls
+          apk=$(find artifact -name '*.apk' | head -n1)
+          test -n "$apk"
+          cp "$apk" Thulla-Game-Flutter.apk
+          ls -lh Thulla-Game-Flutter.apk
+          gh release create v1.1 Thulla-Game-Flutter.apk --target main --title "v1.1" --notes "Fixed internet permission (login/register) and added new app icon."
